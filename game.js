@@ -192,7 +192,8 @@
     playChime(streakIndex = 0, pure = false) {
       if (this.muted || !this.ctx) return;
       const now = this.ctx.currentTime;
-      const freq = this.pentatonic[Math.min(streakIndex, this.pentatonic.length - 1)];
+      const idx = Math.max(0, Math.min(streakIndex, this.pentatonic.length - 1));
+      const freq = this.pentatonic[idx];
 
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -298,13 +299,13 @@
   refreshBestUI();
 
   // --- Game State ---
-  let width = window.innerWidth;
-  let height = window.innerHeight;
+  let width = Math.max(window.innerWidth || 0, 320);
+  let height = Math.max(window.innerHeight || 0, 240);
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
   let state = 'MENU'; // MENU | PLAYING | PAUSED | GAMEOVER
   let gameMode = 'arcade'; // 'arcade' | 'zen'
-  let lastTime = performance.now();
+  let lastTime = null;
 
   const input = {
     climb: false,
@@ -350,14 +351,15 @@
 
   // --- Resize & Background Seeding ---
   function resizeCanvas() {
-    width = window.innerWidth;
-    height = window.innerHeight;
+    const prevWidth = width;
+    width = Math.max(window.innerWidth || 0, 320);
+    height = Math.max(window.innerHeight || 0, 240);
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.floor(width * dpr);
     canvas.height = Math.floor(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    if (starsField.length === 0) {
+    if (starsField.length === 0 || (prevWidth <= 320 && width > 400)) {
       seedAtmosphere();
     }
   }
@@ -571,12 +573,17 @@
     sound.init();
     resetFlight();
     state = 'PLAYING';
+    lastTime = null;
     startOverlay.classList.add('hidden');
     pauseOverlay.classList.add('hidden');
     gameoverOverlay.classList.add('hidden');
     hud.classList.remove('hidden');
     biomeIndicator.classList.remove('hidden');
     hudEnergyLabel.textContent = gameMode === 'zen' ? 'Zen Breeze' : 'Breeze';
+    if (document.activeElement && typeof document.activeElement.blur === 'function') {
+      document.activeElement.blur();
+    }
+    window.focus();
   }
 
   function pauseGame() {
@@ -591,8 +598,12 @@
   function resumeGame() {
     if (state !== 'PAUSED') return;
     state = 'PLAYING';
+    lastTime = null;
     pauseOverlay.classList.add('hidden');
-    lastTime = performance.now();
+    if (document.activeElement && typeof document.activeElement.blur === 'function') {
+      document.activeElement.blur();
+    }
+    window.focus();
   }
 
   function returnToMenu() {
@@ -733,8 +744,9 @@
     world.score += deltaMeters * (1 + (world.streak - 1) * 0.25);
 
     // Sky cycle progression (one full biome transition every ~420m)
-    world.biomeProgress = (world.distance / 420) % BIOMES.length;
-    const currentBiomeIdx = Math.floor(world.biomeProgress) % BIOMES.length;
+    const len = BIOMES.length;
+    world.biomeProgress = ((world.distance / 420) % len + len) % len;
+    const currentBiomeIdx = Math.floor(world.biomeProgress) % len;
     if (currentBiomeIdx !== world.lastBiomeIndex) {
       world.lastBiomeIndex = currentBiomeIdx;
       biomeIndicator.textContent = BIOMES[currentBiomeIdx].name;
@@ -1014,9 +1026,11 @@
 
   // --- Rendering ---
   function getInterpolatedBiome() {
-    const idxA = Math.floor(world.biomeProgress) % BIOMES.length;
-    const idxB = (idxA + 1) % BIOMES.length;
-    const rawT = world.biomeProgress - Math.floor(world.biomeProgress);
+    const len = BIOMES.length;
+    const normProgress = ((world.biomeProgress % len) + len) % len;
+    const idxA = Math.floor(normProgress) % len;
+    const idxB = (idxA + 1) % len;
+    const rawT = normProgress - Math.floor(normProgress);
     // Smoothstep blend mostly in the last 35% of each phase
     const blend = clamp((rawT - 0.62) / 0.38, 0, 1);
     const t = blend * blend * (3 - 2 * blend);
@@ -1461,12 +1475,15 @@
 
   // --- Main Animation Loop ---
   function loop(now) {
-    const dt = Math.min((now - lastTime) / 1000, 0.05);
+    requestAnimationFrame(loop);
+    if (lastTime === null) {
+      lastTime = now;
+    }
+    const dt = clamp((now - lastTime) / 1000, 0, 0.05);
     lastTime = now;
 
     update(dt);
     render();
-    requestAnimationFrame(loop);
   }
 
   // --- Controls & Event Listeners ---
