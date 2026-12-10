@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Sky Breeze — Endless Paper Glider Game</title>
+  <meta name="description" content="Glide a paper airplane across shifting dawn-to-starlight skies. Catch golden wind rings, ride warm thermals, and drift endlessly in Sky Breeze." />
+  <meta name="theme-color" content="#7fb3d5" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main id="game-container">
+    <canvas id="sky-canvas" aria-label="Sky Breeze Paper Glider Game Canvas"></canvas>
+
+    <!-- In-Flight HUD -->
+    <header id="hud" class="hud hidden" aria-live="polite">
+      <div class="hud-metrics">
+        <div class="metric-chip">
+          <span class="metric-label">Distance</span>
+          <span id="hud-distance" class="metric-value">0 m</span>
+        </div>
+        <div class="metric-chip">
+          <span class="metric-label">Score</span>
+          <span id="hud-score" class="metric-value">0</span>
+        </div>
+        <div class="metric-chip energy-chip">
+          <div class="energy-header">
+            <span id="hud-energy-label" class="metric-label">Breeze</span>
+            <span id="hud-streak" class="streak-tag">x2</span>
+          </div>
+          <div class="energy-track">
+            <div id="hud-energy-fill" class="energy-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle Sound" title="Toggle Sound (M)">
+          <svg id="icon-sound-on" viewBox="0 0 24 24">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="icon-sound-off" viewBox="0 0 24 24" style="display: none;">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+        <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause Flight" title="Pause (P / Esc)">
+          <svg viewBox="0 0 24 24">
+            <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+            <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Sky Phase Indicator -->
+    <div id="biome-indicator" class="biome-indicator hidden">Morning Breeze</div>
+
+    <!-- Title / Start Overlay -->
+    <section id="start-overlay" class="overlay">
+      <div class="paper-panel">
+        <div class="origami-emblem" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none">
+            <path d="M44 8L4 23L18 28.5L44 8Z" fill="#237499" fill-opacity="0.18" stroke="#237499" stroke-width="2.4" stroke-linejoin="round"/>
+            <path d="M44 8L18 28.5V40L26.5 32L44 8Z" fill="#237499" fill-opacity="0.35" stroke="#237499" stroke-width="2.4" stroke-linejoin="round"/>
+            <path d="M44 8L26.5 32L36 37L44 8Z" fill="#fcf9f2" stroke="#237499" stroke-width="2.4" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <h1 class="game-title">Sky Breeze</h1>
+        <p class="game-subtitle">Ride warm wind currents, thread golden rings, and drift from dawn into starlight.</p>
+
+        <div class="mode-selector" role="radiogroup" aria-label="Flight Mode">
+          <button id="mode-arcade" class="mode-btn active" type="button" role="radio" aria-checked="true">
+            <span class="mode-name">Arcade Flight</span>
+            <span class="mode-desc">Keep breeze energy &amp; dodge storms</span>
+          </button>
+          <button id="mode-zen" class="mode-btn" type="button" role="radio" aria-checked="false">
+            <span class="mode-name">Zen Glide</span>
+            <span class="mode-desc">Pure endless flight, no game over</span>
+          </button>
+        </div>
+
+        <div class="controls-hint">
+          <strong>Hold</strong> <span class="kbd">Space</span> / <span class="kbd">↑</span> / <strong>Touch</strong> to catch lift &amp; climb.<br />
+          <strong>Release</strong> (or <span class="kbd">↓</span>) to swoop down and gather airspeed.
+        </div>
+
+        <div class="summary-row">
+          <div class="summary-stat">
+            <span class="summary-label">Best Distance</span>
+            <span id="start-best-dist" class="summary-val">0 m</span>
+          </div>
+          <div class="summary-stat">
+            <span class="summary-label">High Score</span>
+            <span id="start-best-score" class="summary-val">0</span>
+          </div>
+        </div>
+
+        <button id="btn-launch" class="primary-btn" type="button">Launch Paper Plane</button>
+      </div>
+    </section>
+
+    <!-- Pause Overlay -->
+    <section id="pause-overlay" class="overlay hidden">
+      <div class="paper-panel">
+        <h2 class="game-title">Resting on the Wind</h2>
+        <p class="game-subtitle">Take a breath — the sky awaits whenever you're ready.</p>
+        <div class="btn-group">
+          <button id="btn-resume" class="primary-btn" type="button">Resume Glide</button>
+          <button id="btn-restart-pause" class="secondary-btn" type="button">New Flight</button>
+          <button id="btn-menu-pause" class="secondary-btn" type="button">Back to Title</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Flight Ended Overlay -->
+    <section id="gameover-overlay" class="overlay hidden">
+      <div class="paper-panel">
+        <span id="new-best-badge" class="new-best-tag hidden">New Personal Best!</span>
+        <h2 id="gameover-title" class="game-title">Gentle Landing</h2>
+        <p id="gameover-reason" class="game-subtitle">Your paper plane settled softly into the meadow mist.</p>
+
+        <div class="summary-row">
+          <div class="summary-stat">
+            <span class="summary-label">Distance</span>
+            <span id="end-distance" class="summary-val">0 m</span>
+          </div>
+          <div class="summary-stat">
+            <span class="summary-label">Score</span>
+            <span id="end-score" class="summary-val">0</span>
+          </div>
+          <div class="summary-stat">
+            <span class="summary-label">Top Streak</span>
+            <span id="end-streak" class="summary-val">x1</span>
+          </div>
+        </div>
+
+        <div class="btn-group">
+          <button id="btn-retry" class="primary-btn" type="button">Fly Again</button>
+          <button id="btn-menu-end" class="secondary-btn" type="button">Change Mode</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="game.js"></script>
+</body>
+</html>
