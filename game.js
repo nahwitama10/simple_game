@@ -666,11 +666,11 @@
     const baseCruiseSpeed = 275 + difficulty * 95;
 
     // Aerodynamic pitch control
-    let targetPitch = 0.16; // gentle natural glide angle
+    let targetPitch = 0.36; // gentle natural glide angle
     if (input.climb) {
-      targetPitch = -0.54;
+      targetPitch = -0.70;
     } else if (input.dive) {
-      targetPitch = 0.58;
+      targetPitch = 0.75;
     }
 
     // Out of energy in Arcade mode forces a soft downward glide
